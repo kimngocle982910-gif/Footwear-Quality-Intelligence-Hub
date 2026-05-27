@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Footwear Quality Intelligence Hub</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #0f1729;
+    --surface: #151f35;
+    --card: #1a2540;
+    --card2: #1e2d4a;
+    --border: #243354;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --accent5: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --highlight: #2563eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--primary); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+  h1,h2,h3,.font-display { font-family: 'Space Grotesk', sans-serif; }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  .tab-btn { transition: all .25s; border-bottom: 2px solid transparent; }
+  .tab-btn.active { border-color: var(--accent); color: #fff; }
+  .tab-btn:hover { color: #fff; }
+
+  .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; position: relative; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+  .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(59,130,246,.15); }
+  .kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+  .kpi-card.blue::before { background: linear-gradient(90deg,#3b82f6,#06b6d4); }
+  .kpi-card.green::before { background: linear-gradient(90deg,#10b981,#34d399); }
+  .kpi-card.amber::before { background: linear-gradient(90deg,#f59e0b,#fbbf24); }
+  .kpi-card.red::before { background: linear-gradient(90deg,#ef4444,#f87171); }
+
+  .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .chart-title { font-family: 'Space Grotesk',sans-serif; font-size: 13px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 14px; }
+
+  select, input[type=text] { background: var(--card2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 12px; font-size: 13px; outline: none; transition: border-color .2s; width: 100%; }
+  select:focus, input[type=text]:focus { border-color: var(--accent); }
+  select option { background: var(--card2); }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all .2s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-ghost { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+  .btn-view { background: rgba(59,130,246,.15); color: var(--accent); border: 1px solid rgba(59,130,246,.3); }
+  .btn-view:hover { background: rgba(59,130,246,.3); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--surface); color: #94a3b8; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 2; }
+  td { padding: 10px 14px; border-bottom: 1px solid rgba(36,51,84,.5); vertical-align: middle; }
+  tr:hover td { background: rgba(59,130,246,.05); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(10,15,30,.85); backdrop-filter: blur(6px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto; transform: scale(.96); transition: transform .3s; }
+  .modal-overlay.open .modal-box { transform: scale(1); }
+  .modal-header { padding: 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .modal-body { padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media(max-width:640px) { .modal-body { grid-template-columns: 1fr; } }
+
+  .info-group { margin-bottom: 16px; }
+  .info-label { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 4px; }
+  .info-value { font-size: 14px; color: var(--text); font-weight: 500; }
+
+  .loader { display: flex; align-items: center; justify-content: center; padding: 60px; flex-direction: column; gap: 16px; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* World map SVG */
+  #worldmap path { fill: #243354; transition: fill .3s; stroke: #1a2540; stroke-width: .5; }
+  #worldmap path.highlighted { fill: var(--accent); }
+  #worldmap path:hover { fill: var(--accent2); opacity: .8; cursor: default; }
+
+  /* Zoom */
+  .img-zoom-wrap { position: relative; overflow: hidden; border-radius: 10px; cursor: zoom-in; }
+  .img-zoom-wrap img { transition: transform .4s; width: 100%; max-height: 240px; object-fit: contain; background: #0f1729; }
+  .img-zoom-wrap.zoomed { cursor: zoom-out; }
+  .img-zoom-wrap.zoomed img { transform: scale(1.8); }
+
+  .multiselect-wrapper { position: relative; }
+  .multiselect-trigger { background: var(--card2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; transition: border-color .2s; }
+  .multiselect-trigger:hover { border-color: var(--accent); }
+  .multiselect-dropdown { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--card2); border: 1px solid var(--border); border-radius: 8px; z-index: 100; max-height: 200px; overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  .multiselect-dropdown.open { display: block; }
+  .multiselect-item { padding: 8px 12px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background .15s; }
+  .multiselect-item:hover { background: rgba(59,130,246,.1); }
+  .multiselect-item input[type=checkbox] { accent-color: var(--accent); }
+  .multiselect-search { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .multiselect-search input { background: transparent; border: none; color: var(--text); outline: none; width: 100%; font-size: 13px; }
+
+  .pagination-btn { padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid var(--border); background: var(--card2); color: var(--text); transition: all .2s; }
+  .pagination-btn:hover, .pagination-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pagination-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .section-divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+  .fade-in { animation: fadeIn .4s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .no-data { text-align: center; color: var(--muted); padding: 40px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header style="background:var(--surface); border-bottom: 1px solid var(--border);" class="sticky top-0 z-50">
+  <div class="max-w-screen-2xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="8" fill="#3b82f6"/>
+        <path d="M6 22 L14 10 L20 18 L24 14 L28 22 Z" fill="white" opacity=".9"/>
+        <circle cx="14" cy="10" r="2" fill="white"/>
+      </svg>
+      <div>
+        <h1 class="font-display text-lg font-700 text-white" style="line-height:1.1">Footwear Quality Intelligence Hub</h1>
+        <p class="text-xs" style="color:var(--muted)">Production Analytics Platform</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="last-updated" class="text-xs" style="color:var(--muted)">Loading...</span>
+      <button onclick="refreshData()" class="btn btn-ghost btn-sm">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
+        Refresh
+      </button>
+    </div>
+  </div>
+  <!-- Tabs -->
+  <div class="max-w-screen-2xl mx-auto px-6 flex gap-0" style="border-top:1px solid var(--border)">
+    <button onclick="switchTab(0)" id="tab0" class="tab-btn active text-sm font-500 px-5 py-3" style="color:#94a3b8">
+      📊 Execution Dashboard
+    </button>
+    <button onclick="switchTab(1)" id="tab1" class="tab-btn text-sm font-500 px-5 py-3" style="color:#94a3b8">
+      🔍 Smart Global Search
+    </button>
+  </div>
+</header>
+
+<!-- LOADING -->
+<div id="loading" class="loader">
+  <div class="spinner"></div>
+  <p style="color:var(--muted); font-size:14px">Loading quality data from Google Sheets...</p>
+</div>
+
+<!-- MAIN CONTENT -->
+<div id="main-content" style="display:none" class="max-w-screen-2xl mx-auto px-6 py-6">
+
+  <!-- TAB 0: EXECUTION DASHBOARD -->
+  <div id="tab-panel-0" class="fade-in">
+
+    <!-- KPI CARDS -->
+    <div class="grid grid-cols-2 gap-4 mb-6" style="grid-template-columns: repeat(4, 1fr)">
+      <div class="kpi-card blue">
+        <p class="text-xs font-600 mb-1" style="color:#94a3b8;text-transform:uppercase;letter-spacing:.07em">Total Cases</p>
+        <p id="kpi-total" class="font-display text-3xl font-700 text-white">—</p>
+        <p class="text-xs mt-1" style="color:var(--accent)">All Records</p>
+      </div>
+      <div class="kpi-card green">
+        <p class="text-xs font-600 mb-1" style="color:#94a3b8;text-transform:uppercase;letter-spacing:.07em">Qty Order Impact</p>
+        <p id="kpi-qty" class="font-display text-3xl font-700 text-white">—</p>
+        <p class="text-xs mt-1" style="color:#10b981">Total Units</p>
+      </div>
+      <div class="kpi-card amber">
+        <p class="text-xs font-600 mb-1" style="color:#94a3b8;text-transform:uppercase;letter-spacing:.07em">Claim Cases</p>
+        <p id="kpi-claim" class="font-display text-3xl font-700 text-white">—</p>
+        <p class="text-xs mt-1" style="color:#f59e0b">Topic = Claim</p>
+      </div>
+      <div class="kpi-card red">
+        <p class="text-xs font-600 mb-1" style="color:#94a3b8;text-transform:uppercase;letter-spacing:.07em">Production Cases</p>
+        <p id="kpi-prod" class="font-display text-3xl font-700 text-white">—</p>
+        <p class="text-xs mt-1" style="color:#ef4444">Topic = Production case</p>
+      </div>
+    </div>
+
+    <!-- FILTERS ROW -->
+    <div class="chart-card mb-6">
+      <p class="chart-title">⚙ Dashboard Filters</p>
+      <div class="grid gap-3" style="grid-template-columns: repeat(5, 1fr)">
+        <div>
+          <label class="text-xs mb-1 block" style="color:var(--muted)">Factory</label>
+          <div class="multiselect-wrapper" id="ms-factory-dash"></div>
+        </div>
+        <div>
+          <label class="text-xs mb-1 block" style="color:var(--muted)">Topic</label>
+          <div class="multiselect-wrapper" id="ms-topic-dash"></div>
+        </div>
+        <div>
+          <label class="text-xs mb-1 block" style="color:var(--muted)">Status</label>
+          <div class="multiselect-wrapper" id="ms-status-dash"></div>
+        </div>
+        <div>
+          <label class="text-xs mb-1 block" style="color:var(--muted)">Model</label>
+          <div class="multiselect-wrapper" id="ms-model-dash"></div>
+        </div>
+        <div>
+          <label class="text-xs mb-1 block" style="color:var(--muted)">Classification</label>
+          <div class="multiselect-wrapper" id="ms-class-dash"></div>
+        </div>
+      </div>
+      <div class="flex justify-end mt-3 gap-2">
+        <button onclick="resetDashFilters()" class="btn btn-ghost btn-sm">Reset</button>
+        <button onclick="applyDashFilters()" class="btn btn-primary btn-sm">Apply Filters</button>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW 1 -->
+    <div class="grid gap-4 mb-4" style="grid-template-columns: 2fr 1fr">
+      <div class="chart-card">
+        <div class="flex items-center justify-between mb-3">
+          <p class="chart-title mb-0">Claim Trend</p>
+          <div class="flex gap-1">
+            <button onclick="setTrendBy('Year')" id="trend-year" class="btn btn-sm btn-primary">Year</button>
+            <button onclick="setTrendBy('Season')" id="trend-season" class="btn btn-sm btn-ghost">Season</button>
+          </div>
+        </div>
+        <canvas id="chart-trend" height="180"></canvas>
+      </div>
+      <div class="chart-card">
+        <p class="chart-title">Classification Breakdown</p>
+        <canvas id="chart-pie" height="180"></canvas>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW 2 -->
+    <div class="grid gap-4 mb-4" style="grid-template-columns: 1fr 1fr">
+      <div class="chart-card">
+        <p class="chart-title">Top 10 Part Name</p>
+        <canvas id="chart-part" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <p class="chart-title">Top 10 Issue</p>
+        <canvas id="chart-issue" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW 3 -->
+    <div class="grid gap-4 mb-4" style="grid-template-columns: 1fr 1fr">
+      <div class="chart-card">
+        <p class="chart-title">Top 10 Model</p>
+        <canvas id="chart-model" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <p class="chart-title">Top 10 Country Analysis</p>
+        <div class="grid gap-4" style="grid-template-columns: 1fr 1fr">
+          <div id="country-list" style="font-size:12px"></div>
+          <div id="world-map-wrap" style="overflow:hidden;border-radius:8px">
+            <!-- SVG world map placeholder -->
+            <svg id="worldmap" viewBox="0 0 1000 500" style="width:100%;height:auto;background:var(--surface);border-radius:8px"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 1: SMART GLOBAL SEARCH -->
+  <div id="tab-panel-1" style="display:none" class="fade-in">
+
+    <!-- SEARCH BAR -->
+    <div class="chart-card mb-4">
+      <p class="chart-title">🔍 Smart Multi-Keyword Search</p>
+      <div class="flex gap-3 mb-3">
+        <input type="text" id="search-input" placeholder="e.g. NMD_R1, Bonding gap, Outsole..." class="flex-1">
+        <button onclick="doSearch()" class="btn btn-primary">Search</button>
+        <button onclick="resetSearch()" class="btn btn-ghost">Reset</button>
+      </div>
+      <div class="grid gap-3" style="grid-template-columns: repeat(3,1fr)">
+        <div>
+          <label class="text-xs mb-1 block" style="color:var(--muted)">Factory</label>
+          <div class="multiselect-wrapper" id="ms-factory-search"></div>
+        </div>
+        <div>
+          <label class="text-xs mb-1 block" style="color:var(--muted)">Year</label>
+          <div class="multiselect-wrapper" id="ms-year-search"></div>
+        </div>
+        <div>
+          <label class="text-xs mb-1 block" style="color:var(--muted)">Classification</label>
+          <div class="multiselect-wrapper" id="ms-class-search"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="chart-card">
+      <div class="flex items-center justify-between mb-3">
+        <p id="search-count" style="color:var(--muted); font-size:13px">Results: <span style="color:var(--accent); font-weight:600">0</span></p>
+        <div class="flex items-center gap-2">
+          <label class="text-xs" style="color:var(--muted)">Rows/page:</label>
+          <select id="page-size" onchange="changePageSize()" style="width:80px">
+            <option value="20">20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+      </div>
+      <div style="overflow-x:auto; max-height:520px; overflow-y:auto; border-radius:8px; border:1px solid var(--border)">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Factory</th>
+              <th>Model</th>
+              <th>Art</th>
+              <th>Season</th>
+              <th>Part Name</th>
+              <th>Issue</th>
+              <th>Classification</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody id="search-tbody"></tbody>
+        </table>
+      </div>
+      <div id="pagination" class="flex items-center justify-center gap-2 mt-4 flex-wrap"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="detail-modal" onclick="closeModal(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div style="flex:1">
+        <p class="text-xs mb-1" style="color:var(--muted);text-transform:uppercase;letter-spacing:.07em">Case Detail</p>
+        <h2 id="modal-title" class="font-display text-xl font-700 text-white"></h2>
+        <p id="modal-subtitle" class="text-sm mt-1" style="color:var(--accent)"></p>
+      </div>
+      <div class="flex items-start gap-2">
+        <button id="modal-download" onclick="" class="btn btn-primary btn-sm" style="display:none">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Action Plan
+        </button>
+        <button onclick="document.getElementById('detail-modal').classList.remove('open')" class="btn btn-ghost btn-sm">✕ Close</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <!-- LEFT: Info -->
+      <div>
+        <p class="chart-title">General Information</p>
+        <div class="grid grid-cols-2 gap-x-4">
+          <div class="info-group"><p class="info-label">Case No</p><p class="info-value" id="m-caseno">—</p></div>
+          <div class="info-group"><p class="info-label">Factory</p><p class="info-value" id="m-factory">—</p></div>
+          <div class="info-group"><p class="info-label">Art</p><p class="info-value" id="m-art">—</p></div>
+          <div class="info-group"><p class="info-label">Season</p><p class="info-value" id="m-season">—</p></div>
+          <div class="info-group"><p class="info-label">Year</p><p class="info-value" id="m-year">—</p></div>
+          <div class="info-group"><p class="info-label">Claim Country</p><p class="info-value" id="m-country">—</p></div>
+          <div class="info-group"><p class="info-label">Status</p><p class="info-value" id="m-status">—</p></div>
+          <div class="info-group"><p class="info-label">Classification</p><p class="info-value" id="m-class">—</p></div>
+        </div>
+        <div class="section-divider"></div>
+        <p class="chart-title mt-3">Technical Details</p>
+        <div class="info-group"><p class="info-label">Part Name</p><p class="info-value" id="m-part">—</p></div>
+        <div class="info-group"><p class="info-label">Design / Construction</p><p class="info-value text-sm" id="m-design" style="line-height:1.5">—</p></div>
+        <div class="info-group"><p class="info-label">Improvement</p><p class="info-value text-sm" id="m-improve" style="line-height:1.5">—</p></div>
+        <div class="info-group"><p class="info-label">Suggestion for Prevention</p><p class="info-value text-sm" id="m-suggest" style="line-height:1.5">—</p></div>
+      </div>
+      <!-- RIGHT: Image -->
+      <div>
+        <p class="chart-title">Photo Evidence</p>
+        <div class="img-zoom-wrap" id="img-zoom-wrap" onclick="toggleZoom()">
+          <img id="modal-img" src="" alt="Evidence" onerror="this.parentElement.style.display='none'" />
+        </div>
+        <p class="text-xs mt-2 text-center" style="color:var(--muted)">Click image to zoom</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== STATE =====================
+let allData = [];
+let dashFiltered = [];
+let searchFiltered = [];
+let searchPage = 1;
+let searchPageSize = 20;
+let trendBy = 'Year';
+let charts = {};
+let dashSelections = { factory:[], topic:[], status:[], model:[], classification:[] };
+let searchSelections = { factory:[], year:[], classification:[] };
+
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRgoiKk-Zm1kQ3Cl-L56FdeTzB9FZwVhJbW2rKjeKqHmldIOHDt5rzIvnIiaupmHg/pub?output=csv';
+
+// ===================== INIT =====================
+window.addEventListener('DOMContentLoaded', () => { loadData(); });
+
+function refreshData() { loadData(); }
+
+function loadData() {
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('main-content').style.display = 'none';
+  Papa.parse(CSV_URL, {
+    download: true,
+    header: true,
+    skipEmptyLines: true,
+    complete: function(results) {
+      allData = results.data.filter(r => r && Object.keys(r).some(k => r[k]?.trim?.()));
+      dashFiltered = [...allData];
+      searchFiltered = [...allData];
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('main-content').style.display = 'block';
+      document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+      buildAllMultiSelects();
+      updateDashboard();
+      doSearch();
+    },
+    error: function(err) {
+      document.getElementById('loading').innerHTML = '<p style="color:#ef4444">Error loading data: ' + err.message + '</p>';
+    }
+  });
+}
+
+// ===================== HELPERS =====================
+function cleanQty(val) {
+  if (!val) return 0;
+  return parseInt(String(val).replace(/[,\s]/g, '')) || 0;
+}
+function uniqueVals(data, col) {
+  const s = new Set();
+  data.forEach(r => { if (r[col]?.trim()) s.add(r[col].trim()); });
+  return [...s].sort();
+}
+function countBy(data, col) {
+  const m = {};
+  data.forEach(r => { const k = r[col]?.trim() || ''; m[k] = (m[k]||0)+1; });
+  return m;
+}
+function topN(obj, n) {
+  return Object.entries(obj).filter(([k])=>k).sort((a,b)=>b[1]-a[1]).slice(0,n);
+}
+function fmt(n) { return n?.toLocaleString() || '0'; }
+
+// ===================== MULTISELECT =====================
+function buildMultiSelect(containerId, options, selectionKey, isSearch) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  const selections = isSearch ? searchSelections : dashSelections;
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'multiselect-wrapper';
+
+  const trigger = document.createElement('div');
+  trigger.className = 'multiselect-trigger';
+  trigger.innerHTML = '<span class="ms-label">All</span><span>▾</span>';
+
+  const dropdown = document.createElement('div');
+  dropdown.className = 'multiselect-dropdown';
+
+  // search box
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'multiselect-search';
+  const searchInp = document.createElement('input');
+  searchInp.placeholder = 'Search...';
+  searchInp.type = 'text';
+  searchWrap.appendChild(searchInp);
+  dropdown.appendChild(searchWrap);
+
+  // "All" option
+  const allItem = document.createElement('div');
+  allItem.className = 'multiselect-item';
+  allItem.innerHTML = '<input type="checkbox" checked> All';
+  dropdown.appendChild(allItem);
+
+  const itemsContainer = document.createElement('div');
+  dropdown.appendChild(itemsContainer);
+
+  function renderItems(filter='') {
+    itemsContainer.innerHTML = '';
+    options.filter(o => !filter || o.toLowerCase().includes(filter.toLowerCase())).forEach(opt => {
+      const item = document.createElement('div');
+      item.className = 'multiselect-item';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = opt;
+      cb.checked = selections[selectionKey].includes(opt);
+      cb.addEventListener('change', () => {
+        if (cb.checked) { if(!selections[selectionKey].includes(opt)) selections[selectionKey].push(opt); }
+        else { selections[selectionKey] = selections[selectionKey].filter(x=>x!==opt); }
+        allItem.querySelector('input').checked = selections[selectionKey].length === 0;
+        updateTriggerLabel();
+      });
+      item.appendChild(cb);
+      item.appendChild(document.createTextNode(opt));
+      item.addEventListener('click', e => { if(e.target !== cb) cb.click(); });
+      itemsContainer.appendChild(item);
+    });
+  }
+
+  allItem.addEventListener('click', () => {
+    selections[selectionKey] = [];
+    allItem.querySelector('input').checked = true;
+    renderItems(searchInp.value);
+    updateTriggerLabel();
+  });
+
+  searchInp.addEventListener('input', () => renderItems(searchInp.value));
+
+  function updateTriggerLabel() {
+    const sel = selections[selectionKey];
+    trigger.querySelector('.ms-label').textContent = sel.length === 0 ? 'All' : sel.length === 1 ? sel[0] : `${sel.length} selected`;
+  }
+
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dropdown.classList.toggle('open');
+  });
+
+  document.addEventListener('click', () => { dropdown.classList.remove('open'); });
+
+  renderItems();
+  wrapper.appendChild(trigger);
+  wrapper.appendChild(dropdown);
+  container.appendChild(wrapper);
+}
+
+function buildAllMultiSelects() {
+  // Dashboard filters
+  buildMultiSelect('ms-factory-dash', uniqueVals(allData, 'Factory'), 'factory', false);
+  buildMultiSelect('ms-topic-dash', uniqueVals(allData, 'Topic'), 'topic', false);
+  buildMultiSelect('ms-status-dash', uniqueVals(allData, 'Status'), 'status', false);
+  buildMultiSelect('ms-model-dash', uniqueVals(allData, 'Model'), 'model', false);
+  buildMultiSelect('ms-class-dash', uniqueVals(allData, 'Classification'), 'classification', false);
+  // Search filters
+  buildMultiSelect('ms-factory-search', uniqueVals(allData, 'Factory'), 'factory', true);
+  buildMultiSelect('ms-year-search', uniqueVals(allData, 'Year'), 'year', true);
+  buildMultiSelect('ms-class-search', uniqueVals(allData, 'Classification'), 'classification', true);
+}
+
+// ===================== DASHBOARD =====================
+function applyDashFilters() {
+  dashFiltered = allData.filter(r => {
+    const fac = dashSelections.factory.length === 0 || dashSelections.factory.includes(r.Factory?.trim());
+    const top = dashSelections.topic.length === 0 || dashSelections.topic.includes(r.Topic?.trim());
+    const sts = dashSelections.status.length === 0 || dashSelections.status.includes(r.Status?.trim());
+    const mdl = dashSelections.model.length === 0 || dashSelections.model.includes(r.Model?.trim());
+    const cls = dashSelections.classification.length === 0 || dashSelections.classification.includes(r.Classification?.trim());
+    return fac && top && sts && mdl && cls;
+  });
+  updateDashboard();
+}
+
+function resetDashFilters() {
+  dashSelections = { factory:[], topic:[], status:[], model:[], classification:[] };
+  dashFiltered = [...allData];
+  buildMultiSelect('ms-factory-dash', uniqueVals(allData, 'Factory'), 'factory', false);
+  buildMultiSelect('ms-topic-dash', uniqueVals(allData, 'Topic'), 'topic', false);
+  buildMultiSelect('ms-status-dash', uniqueVals(allData, 'Status'), 'status', false);
+  buildMultiSelect('ms-model-dash', uniqueVals(allData, 'Model'), 'model', false);
+  buildMultiSelect('ms-class-dash', uniqueVals(allData, 'Classification'), 'classification', false);
+  updateDashboard();
+}
+
+function updateDashboard() {
+  const data = dashFiltered;
+  // KPIs
+  document.getElementById('kpi-total').textContent = fmt(data.length);
+  document.getElementById('kpi-qty').textContent = fmt(data.reduce((a,r)=>a+cleanQty(r['Qty order']),0));
+  document.getElementById('kpi-claim').textContent = fmt(data.filter(r=>r.Topic?.trim()==='Claim').length);
+  document.getElementById('kpi-prod').textContent = fmt(data.filter(r=>r.Topic?.trim()==='Production case').length);
+  // Charts
+  renderTrendChart(data);
+  renderPieChart(data);
+  renderTopChart(data);
+  renderIssueChart(data);
+  renderModelChart(data);
+  renderCountrySection(data);
+}
+
+function setTrendBy(by) {
+  trendBy = by;
+  document.getElementById('trend-year').className = by==='Year' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-ghost';
+  document.getElementById('trend-season').className = by==='Season' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-ghost';
+  renderTrendChart(dashFiltered);
+}
+
+const palette = ['#3b82f6','#06b6d4','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#64748b'];
+
+function destroyChart(id) { if(charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function renderTrendChart(data) {
+  destroyChart('trend');
+  const col = trendBy === 'Year' ? 'Year' : 'Season';
+  const grouped = {};
+  data.filter(r=>r.Topic?.trim()==='Claim').forEach(r => {
+    const k = r[col]?.trim() || 'Unknown';
+    grouped[k] = (grouped[k]||0) + 1;
+  });
+  const keys = Object.keys(grouped).sort();
+  const ctx = document.getElementById('chart-trend').getContext('2d');
+  charts['trend'] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: keys,
+      datasets: [{
+        label: 'Claim Cases',
+        data: keys.map(k=>grouped[k]),
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59,130,246,.12)',
+        borderWidth: 2.5,
+        pointBackgroundColor: '#3b82f6',
+        pointRadius: 4,
+        fill: true,
+        tension: .4
+      }]
+    },
+    options: chartOpts({ yTitle: 'Cases' })
+  });
+}
+
+function renderPieChart(data) {
+  destroyChart('pie');
+  const counts = countBy(data, 'Classification');
+  const entries = Object.entries(counts).filter(([k])=>k).sort((a,b)=>b[1]-a[1]);
+  const ctx = document.getElementById('chart-pie').getContext('2d');
+  charts['pie'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: entries.map(([k])=>k),
+      datasets: [{ data: entries.map(([,v])=>v), backgroundColor: palette, borderColor: 'var(--card)', borderWidth: 2 }]
+    },
+    options: { ...chartOpts(), plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font:{size:11}, boxWidth:12, padding:8 } } }, cutout: '60%' }
+  });
+}
+
+function renderTopChart(data) {
+  destroyChart('part');
+  const top = topN(countBy(data, 'Part Name'), 10);
+  const ctx = document.getElementById('chart-part').getContext('2d');
+  charts['part'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: top.map(([k])=>k.length>20?k.slice(0,20)+'…':k),
+      datasets: [{ label: 'Cases', data: top.map(([,v])=>v), backgroundColor: '#3b82f6', borderRadius: 4 }]
+    },
+    options: chartOpts({ yTitle: 'Cases' })
+  });
+}
+
+function renderIssueChart(data) {
+  destroyChart('issue');
+  const top = topN(countBy(data, 'Issue'), 10);
+  const ctx = document.getElementById('chart-issue').getContext('2d');
+  charts['issue'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: top.map(([k])=>k.length>20?k.slice(0,20)+'…':k),
+      datasets: [{ label: 'Cases', data: top.map(([,v])=>v), backgroundColor: '#06b6d4', borderRadius: 4 }]
+    },
+    options: chartOpts({ yTitle: 'Cases' })
+  });
+}
+
+function renderModelChart(data) {
+  destroyChart('model');
+  const top = topN(countBy(data, 'Model'), 10);
+  const ctx = document.getElementById('chart-model').getContext('2d');
+  charts['model'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: top.map(([k])=>k.length>22?k.slice(0,22)+'…':k),
+      datasets: [{ label: 'Cases', data: top.map(([,v])=>v), backgroundColor: '#10b981', borderRadius: 4 }]
+    },
+    options: { ...chartOpts({ yTitle: 'Cases' }), indexAxis: 'y' }
+  });
+}
+
+function chartOpts(extra={}) {
+  return {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1e2d4a',
+        borderColor: '#243354',
+        borderWidth: 1,
+        titleColor: '#e2e8f0',
+        bodyColor: '#94a3b8',
+        padding: 10
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(36,51,84,.4)' }, ticks: { color: '#64748b', font:{size:11}, maxRotation: 35 } },
+      y: { grid: { color: 'rgba(36,51,84,.4)' }, ticks: { color: '#64748b', font:{size:11} }, title: extra.yTitle ? { display:true, text: extra.yTitle, color:'#64748b', font:{size:11} } : undefined }
+    }
+  };
+}
+
+// ===================== COUNTRY / MAP =====================
+// ISO country code mapping (common names)
+const COUNTRY_ISO = {
+  'USA':'US','US':'US','United States':'US','Germany':'DE','UK':'GB','United Kingdom':'GB',
+  'France':'FR','Japan':'JP','China':'CN','South Korea':'KR','Korea':'KR','Australia':'AU',
+  'Canada':'CA','Italy':'IT','Spain':'ES','Netherlands':'NL','Brazil':'BR','Russia':'RU',
+  'India':'IN','Mexico':'MX','Sweden':'SE','Norway':'NO','Denmark':'DK','Finland':'FI',
+  'Poland':'PL','Czech Republic':'CZ','Switzerland':'CH','Austria':'AT','Belgium':'BE',
+  'Portugal':'PT','Greece':'GR','Turkey':'TR','South Africa':'ZA','Egypt':'EG','Nigeria':'NG',
+  'Saudi Arabia':'SA','UAE':'AE','Singapore':'SG','Malaysia':'MY','Thailand':'TH','Vietnam':'VN',
+  'Indonesia':'ID','Philippines':'PH','Taiwan':'TW','Hong Kong':'HK','New Zealand':'NZ',
+  'Argentina':'AR','Chile':'CL','Colombia':'CO','Peru':'PE','Venezuela':'VE',
+  'Ukraine':'UA','Romania':'RO','Hungary':'HU','Slovakia':'SK','Bulgaria':'BG',
+  'Croatia':'HR','Serbia':'RS','Bosnia':'BA','Slovenia':'SI','Estonia':'EE','Latvia':'LV','Lithuania':'LT',
+  'Luxembourg':'LU','Malta':'MT','Cyprus':'CY','Iceland':'IS','Ireland':'IE',
+  'Morocco':'MA','Tunisia':'TN','Algeria':'DZ','Libya':'LY','Sudan':'SD',
+  'Kenya':'KE','Tanzania':'TZ','Ethiopia':'ET','Ghana':'GH','Ivory Coast':'CI',
+  'Pakistan':'PK','Bangladesh':'BD','Sri Lanka':'LK','Nepal':'NP','Myanmar':'MM',
+  'Cambodia':'KH','Laos':'LA','Mongolia':'MN',
+};
+
+function renderCountrySection(data) {
+  const counts = countBy(data, 'Claim Country');
+  const top10 = topN(counts, 10);
+  // List
+  const listEl = document.getElementById('country-list');
+  if (!top10.length) { listEl.innerHTML = '<p class="no-data">No data</p>'; return; }
+  const max = top10[0][1];
+  listEl.innerHTML = top10.map(([k,v],i) => `
+    <div style="margin-bottom:6px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px">
+        <span style="color:#e2e8f0;font-weight:500">${i+1}. ${k}</span>
+        <span style="color:var(--accent)">${v}</span>
+      </div>
+      <div style="background:var(--border);border-radius:3px;height:5px">
+        <div style="background:var(--accent);width:${Math.round(v/max*100)}%;height:5px;border-radius:3px;transition:width .4s"></div>
+      </div>
+    </div>`).join('');
+
+  // Simple SVG world map
+  renderWorldMap(top10.map(([k])=>k));
+}
+
+function renderWorldMap(highlightedCountries) {
+  const mapEl = document.getElementById('worldmap');
+  // Approximate lat/lon to x/y for simple dots
+  const countryDots = {
+    'USA':[246,160],'US':[246,160],'United States':[246,160],
+    'Canada':[220,130],'Mexico':[210,210],'Brazil':[300,300],'Argentina':[280,360],
+    'Colombia':[255,255],'Chile':[270,355],'Peru':[255,295],'Venezuela':[275,250],
+    'UK':[460,145],'United Kingdom':[460,145],'Germany':[490,145],'France':[470,165],
+    'Spain':[455,175],'Italy':[495,170],'Netherlands':[478,140],'Belgium':[475,145],
+    'Sweden':[500,115],'Norway':[490,110],'Denmark':[490,130],'Finland':[512,110],
+    'Poland':[510,140],'Czech Republic':[505,147],'Austria':[500,155],'Switzerland':[483,157],
+    'Portugal':[450,175],'Greece':[515,175],'Turkey':[540,170],'Russia':[590,130],
+    'Ukraine':[530,148],'Romania':[522,155],'Hungary':[508,151],'Bulgaria':[522,162],
+    'South Africa':[510,370],'Egypt':[530,200],'Nigeria':[485,265],'Kenya':[545,290],
+    'Morocco':[455,195],'Algeria':[475,200],'Ethiopia':[548,275],'Ghana':[465,270],
+    'Saudi Arabia':[560,215],'UAE':[580,220],'India':[610,230],'Pakistan':[600,200],
+    'China':[680,190],'Japan':[745,190],'South Korea':[735,195],'Korea':[735,195],
+    'Taiwan':[725,210],'Hong Kong':[720,220],'Singapore':[700,280],'Malaysia':[700,275],
+    'Thailand':[690,255],'Vietnam':[705,250],'Indonesia':[710,290],'Philippines':[725,255],
+    'Australia':[730,370],'New Zealand':[770,395],'Bangladesh':[640,225],'Myanmar':[680,235],
+    'Cambodia':[700,260],'Laos':[695,250],'Mongolia':[680,165],'Sri Lanka':[625,255],
+    'South Korea':[735,185],'Korea':[735,185],'Sweden':[500,113],
+    'Ireland':[450,145],'Iceland':[432,108],'Luxembourg':[479,150],'Malta':[497,180],
+  };
+
+  // Generate simple background world outline SVG
+  const bg = `
+    <rect width="1000" height="500" fill="var(--surface)"/>
+    <!-- Simple continent approximations -->
+    <!-- NA -->
+    <ellipse cx="220" cy="175" rx="90" ry="75" fill="#243354" opacity=".8"/>
+    <!-- SA -->
+    <ellipse cx="285" cy="320" rx="55" ry="80" fill="#243354" opacity=".8"/>
+    <!-- Europe -->
+    <ellipse cx="490" cy="155" rx="65" ry="50" fill="#243354" opacity=".8"/>
+    <!-- Africa -->
+    <ellipse cx="500" cy="295" rx="70" ry="90" fill="#243354" opacity=".8"/>
+    <!-- Asia -->
+    <ellipse cx="640" cy="200" rx="140" ry="90" fill="#243354" opacity=".8"/>
+    <!-- Oceania -->
+    <ellipse cx="745" cy="380" rx="60" ry="40" fill="#243354" opacity=".8"/>
+    <!-- Graticule lines -->
+    ${[125,250,375,500,625,750,875].map(x=>`<line x1="${x}" y1="0" x2="${x}" y2="500" stroke="#1e2d4a" stroke-width=".5"/>`).join('')}
+    ${[100,200,300,400].map(y=>`<line x1="0" y1="${y}" x2="1000" y2="${y}" stroke="#1e2d4a" stroke-width=".5"/>`).join('')}
+    <line x1="0" y1="250" x2="1000" y2="250" stroke="#243354" stroke-width="1"/>
+  `;
+
+  // Country dots
+  const dots = Object.entries(countryDots).map(([name, [x,y]]) => {
+    const isHighlighted = highlightedCountries.some(c => c.trim().toLowerCase() === name.toLowerCase());
+    if (isHighlighted) {
+      return `<circle cx="${x}" cy="${y}" r="7" fill="var(--accent)" opacity=".9"/>
+              <circle cx="${x}" cy="${y}" r="12" fill="var(--accent)" opacity=".2"/>
+              <title>${name}</title>`;
+    }
+    return `<circle cx="${x}" cy="${y}" r="3" fill="var(--border)" opacity=".7"><title>${name}</title></circle>`;
+  }).join('');
+
+  // Labels for highlighted
+  const labels = Object.entries(countryDots)
+    .filter(([name]) => highlightedCountries.some(c => c.trim().toLowerCase() === name.toLowerCase()))
+    .map(([name,[x,y]]) => `<text x="${x}" y="${y-14}" font-size="8" fill="#e2e8f0" text-anchor="middle" font-family="DM Sans">${name.length>12?name.slice(0,12)+'…':name}</text>`)
+    .join('');
+
+  mapEl.innerHTML = bg + dots + labels;
+}
+
+// ===================== SEARCH TAB =====================
+function doSearch() {
+  const raw = document.getElementById('search-input').value;
+  const keywords = raw.split(',').map(k=>k.trim().toLowerCase()).filter(k=>k);
+  const facSel = searchSelections.factory;
+  const yrSel = searchSelections.year;
+  const clsSel = searchSelections.classification;
+
+  searchFiltered = allData.filter(r => {
+    if (!r || !Object.values(r).some(v=>v?.trim())) return false;
+    const rowText = Object.values(r).join(' ').toLowerCase();
+    const kwMatch = keywords.length === 0 || keywords.every(kw => rowText.includes(kw));
+    const facMatch = facSel.length === 0 || facSel.includes(r.Factory?.trim());
+    const yrMatch = yrSel.length === 0 || yrSel.includes(r.Year?.trim());
+    const clsMatch = clsSel.length === 0 || clsSel.includes(r.Classification?.trim());
+    return kwMatch && facMatch && yrMatch && clsMatch;
+  });
+  searchPage = 1;
+  renderSearchTable();
+}
+
+function resetSearch() {
+  document.getElementById('search-input').value = '';
+  searchSelections = { factory:[], year:[], classification:[] };
+  buildMultiSelect('ms-factory-search', uniqueVals(allData, 'Factory'), 'factory', true);
+  buildMultiSelect('ms-year-search', uniqueVals(allData, 'Year'), 'year', true);
+  buildMultiSelect('ms-class-search', uniqueVals(allData, 'Classification'), 'classification', true);
+  searchFiltered = [...allData];
+  searchPage = 1;
+  renderSearchTable();
+}
+
+function renderSearchTable() {
+  const tbody = document.getElementById('search-tbody');
+  const total = searchFiltered.length;
+  const size = parseInt(document.getElementById('page-size').value) || 20;
+  const totalPages = Math.ceil(total / size);
+  const start = (searchPage - 1) * size;
+  const pageData = searchFiltered.slice(start, start + size);
+
+  document.getElementById('search-count').innerHTML = `Results: <span style="color:var(--accent);font-weight:600">${fmt(total)}</span> records found`;
+
+  if (!pageData.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="no-data">No records found</td></tr>';
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+
+  const classColors = { 'Critical':'#ef4444','Major':'#f59e0b','Minor':'#10b981','default':'#64748b' };
+  function badgeColor(cls) { return classColors[cls] || classColors.default; }
+
+  tbody.innerHTML = pageData.map((r,i) => `
+    <tr>
+      <td style="color:var(--muted);font-size:11px">${start+i+1}</td>
+      <td style="font-weight:500">${r.Factory||'—'}</td>
+      <td style="color:var(--accent2)">${r.Model||'—'}</td>
+      <td style="color:var(--muted);font-size:12px">${r.Art||'—'}</td>
+      <td>${r.Season||'—'}</td>
+      <td style="font-size:12px">${r['Part Name']||'—'}</td>
+      <td style="font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.Issue||''}">${r.Issue||'—'}</td>
+      <td><span class="badge" style="background:${badgeColor(r.Classification?.trim())}22;color:${badgeColor(r.Classification?.trim())}">${r.Classification||'—'}</span></td>
+      <td><button class="btn btn-view btn-sm" onclick='openModal(${JSON.stringify(JSON.stringify(r))})'>View</button></td>
+    </tr>`).join('');
+
+  // Pagination
+  renderPagination(totalPages);
+}
+
+function renderPagination(totalPages) {
+  const el = document.getElementById('pagination');
+  if (totalPages <= 1) { el.innerHTML = ''; return; }
+  const pages = [];
+  pages.push(`<button class="pagination-btn" onclick="goPage(${searchPage-1})" ${searchPage===1?'disabled':''}>‹ Prev</button>`);
+  const range = [];
+  for (let p=1; p<=totalPages; p++) {
+    if (p===1||p===totalPages||Math.abs(p-searchPage)<=2) range.push(p);
+  }
+  let prev = 0;
+  range.forEach(p => {
+    if (prev && p-prev>1) pages.push('<span style="color:var(--muted);padding:0 4px">…</span>');
+    pages.push(`<button class="pagination-btn ${p===searchPage?'active':''}" onclick="goPage(${p})">${p}</button>`);
+    prev = p;
+  });
+  pages.push(`<button class="pagination-btn" onclick="goPage(${searchPage+1})" ${searchPage===totalPages?'disabled':''}>Next ›</button>`);
+  el.innerHTML = pages.join('');
+}
+
+function goPage(p) { searchPage = p; renderSearchTable(); }
+function changePageSize() { searchPage = 1; renderSearchTable(); }
+
+// ===================== MODAL =====================
+function openModal(jsonStr) {
+  const r = JSON.parse(jsonStr);
+  document.getElementById('modal-title').textContent = r.Model || r['Case No'] || 'Detail';
+  document.getElementById('modal-subtitle').textContent = r.Issue || '';
+  document.getElementById('m-caseno').textContent = r['Case No'] || '—';
+  document.getElementById('m-factory').textContent = r.Factory || '—';
+  document.getElementById('m-art').textContent = r.Art || '—';
+  document.getElementById('m-season').textContent = r.Season || '—';
+  document.getElementById('m-year').textContent = r.Year || '—';
+  document.getElementById('m-country').textContent = r['Claim Country'] || '—';
+  document.getElementById('m-status').textContent = r.Status || '—';
+  document.getElementById('m-class').textContent = r.Classification || '—';
+  document.getElementById('m-part').textContent = r['Part Name'] || '—';
+  document.getElementById('m-design').textContent = r['Design/Construction'] || r['Design / Construction'] || '—';
+  document.getElementById('m-improve').textContent = r.Improvement || '—';
+  document.getElementById('m-suggest').textContent = r['Suggestion for Prevention'] || r['Prevention'] || '—';
+
+  // Image
+  const imgWrap = document.getElementById('img-zoom-wrap');
+  const img = document.getElementById('modal-img');
+  const picUrl = r.Picture || r.Photo || r.Image || '';
+  if (picUrl && picUrl.trim()) {
+    img.src = picUrl.trim();
+    imgWrap.style.display = '';
+    imgWrap.classList.remove('zoomed');
+  } else {
+    imgWrap.style.display = 'none';
+  }
+
+  // Download
+  const dlBtn = document.getElementById('modal-download');
+  const pdfUrl = r['Action Plan'] || r['PDF'] || r['Download'] || '';
+  if (pdfUrl && pdfUrl.trim()) {
+    dlBtn.style.display = '';
+    dlBtn.onclick = () => window.open(pdfUrl.trim(), '_blank');
+  } else {
+    dlBtn.style.display = 'none';
+  }
+
+  document.getElementById('detail-modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('detail-modal')) {
+    document.getElementById('detail-modal').classList.remove('open');
+  }
+}
+function toggleZoom() {
+  document.getElementById('img-zoom-wrap').classList.toggle('zoomed');
+}
+
+// ===================== TABS =====================
+function switchTab(idx) {
+  [0,1].forEach(i => {
+    document.getElementById(`tab-panel-${i}`).style.display = i===idx ? 'block' : 'none';
+    const btn = document.getElementById(`tab${i}`);
+    btn.classList.toggle('active', i===idx);
+  });
+}
+
+// ESC to close modal
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.getElementById('detail-modal').classList.remove('open');
+});
+</script>
+</body>
+</html>
